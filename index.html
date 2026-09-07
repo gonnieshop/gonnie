@@ -227,8 +227,15 @@
             await fetch(SUPABASE_URL + '/rest/v1/referidos?id=eq.' + ref.id, {
               method: 'PATCH', headers: await getDbHeaders(), body: JSON.stringify({ estado: 'reservado' })
             });
-            await dbInsert('puntos_bonus', { email: ref.referrer_email, puntos: 100, motivo: 'referido' });
+            // Tope de referidos premiados por persona, para evitar que se spamee
+            // el código solo para acumular puntos.
+            var LIMITE_REFERIDOS_PREMIADOS = 2;
+            var yaPremiados = await dbGet('referidos', '?referrer_email=eq.' + encodeURIComponent(ref.referrer_email) + '&estado=eq.reservado&select=id');
+            var conteo = Array.isArray(yaPremiados) ? yaPremiados.length : 0;
             await dbInsert('puntos_bonus', { email: email, puntos: 100, motivo: 'referido' });
+            if (conteo <= LIMITE_REFERIDOS_PREMIADOS) {
+              await dbInsert('puntos_bonus', { email: ref.referrer_email, puntos: 100, motivo: 'referido' });
+            }
           } catch (e) {}
         }
 
@@ -672,8 +679,15 @@
                 </button>
 
                 {!showEmail && (
+                  <button onClick={function(){ setShowEmail(true); }}
+                    style={{ width: '100%', background: '#fff', color: '#000', border: '1px solid #ddd', borderRadius: 16, padding: '16px 20px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginBottom: 14, fontFamily: 'inherit' }}>
+                    Regístrate
+                  </button>
+                )}
+
+                {!showEmail && (
                   <div style={{ marginBottom: 14 }}>
-                    <span onClick={function(){ setShowRefGoogle(!showRefGoogle); }} style={{ display: 'block', fontSize: 12.5, color: '#888', textAlign: 'center', textDecoration: 'underline', cursor: 'pointer', marginBottom: showRefGoogle ? 8 : 0 }}>
+                    <span onClick={function(){ setShowRefGoogle(!showRefGoogle); }} style={{ display: 'block', fontSize: 12.5, color: '#000', fontWeight: 700, textAlign: 'center', textDecoration: 'underline', cursor: 'pointer', marginBottom: showRefGoogle ? 8 : 0 }}>
                       ¿Tienes un código de invitación?
                     </span>
                     {showRefGoogle && (
@@ -682,13 +696,6 @@
                         style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #ddd', borderRadius: 16, padding: '14px 18px', fontSize: 15, fontFamily: 'inherit', background: '#fff', color: '#000', colorScheme: 'light' }} />
                     )}
                   </div>
-                )}
-
-                {!showEmail && (
-                  <button onClick={function(){ setShowEmail(true); }}
-                    style={{ width: '100%', background: '#fff', color: '#000', border: '1px solid #ddd', borderRadius: 16, padding: '16px 20px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginBottom: 14, fontFamily: 'inherit' }}>
-                    Regístrate
-                  </button>
                 )}
 
                 {showEmail && !checkEmail && !forgotMode && (
