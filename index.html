@@ -1213,6 +1213,18 @@
                   <span style={{ fontSize: 18, color: G.muted, flexShrink: 0 }}>›</span>
                 </div>
 
+                {/* Invita y gana */}
+                <div onClick={function(){ nav("referidos"); }} style={{ display: 'flex', alignItems: 'center', gap: 12, background: G.brand, borderRadius: 20, padding: '14px 16px', marginBottom: 16, cursor: 'pointer' }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 13, background: 'rgba(251,252,248,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C9E7C0" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5"></path><circle cx="17" cy="8" r="2.6"></circle><path d="M15.5 14.7c2.6.3 4.5 2 4.5 5.3"></path></svg>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: 12.5, fontWeight: 700, color: '#FBFCF8', margin: 0 }}>Invita y gana</p>
+                    <p style={{ fontSize: 11.5, color: 'rgba(251,252,248,0.65)', margin: '2px 0 0' }}>100 pts por cada amigo que reserve</p>
+                  </div>
+                  <span style={{ fontSize: 18, color: 'rgba(251,252,248,0.65)', flexShrink: 0 }}>›</span>
+                </div>
+
                 {/* Próxima Cita */}
                 <div style={{ background: nextAppt ? '#1A1614' : G.card, border: nextAppt ? 'none' : `1px solid ${G.bdr}`, borderRadius: 24, padding: "16px 16px", marginBottom: 16 }}>
                   {cancelDone && (
