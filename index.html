@@ -2129,6 +2129,150 @@
           );
         }
 
+        // ─── REFERIDOS: CÓDIGO, COMPARTIR Y SEGUIMIENTO ───────────────────────
+        // NOTA: lee/escribe en una tabla `referidos` que aún no existe en Supabase.
+        // Hasta crearla, las pantallas funcionan pero la lista siempre sale vacía
+        // (el fetch falla y se captura). Ver SQL sugerido al final del mensaje.
+        function getReferralCode(user) {
+          var base = ((user && user.email) || '').split('@')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
+          return 'GONNIE-' + (base || 'AMIGO').slice(0, 12);
+        }
+
+        function shareReferralCode(code) {
+          var texto = 'Te invito a Gonnie 💈 Usa mi código ' + code + ' al registrarte y los dos ganamos 100 puntos.';
+          if (navigator.share) {
+            navigator.share({ text: texto }).catch(function(){});
+          } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(texto);
+            toast('Copiado. Pégalo donde quieras compartirlo.');
+          } else {
+            toast('No se pudo compartir. Copia tu código manualmente.');
+          }
+        }
+
+        function useInvitados(user) {
+          const [invitados, setInvitados] = useState([]);
+          const [loading, setLoading] = useState(true);
+          const email = (user && user.email) || '';
+          useEffect(function() {
+            if (!email) { setLoading(false); return; }
+            dbGet('referidos', '?referrer_email=eq.' + encodeURIComponent(email) + '&select=*&order=created_at.desc')
+              .then(function(d) { setInvitados(Array.isArray(d) ? d : []); setLoading(false); })
+              .catch(function() { setInvitados([]); setLoading(false); });
+          }, [email]);
+          return { invitados, loading };
+        }
+
+        function ReferidosScreen({ user, nav }) {
+          var code = getReferralCode(user);
+          var { invitados, loading } = useInvitados(user);
+          var reservados = invitados.filter(function(i){ return i.estado === 'reservado'; });
+          var puntosGanados = reservados.length * 100;
+
+          return (
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 18px', paddingBottom: 80 }}>
+              <Back onBack={function(){ nav('settings'); }} />
+              <h2 style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 22, fontWeight: 700, color: G.text, margin: '14px 0 4px' }}>Invita y gana</h2>
+              <p style={{ fontSize: 13, color: G.muted, margin: '0 0 20px', lineHeight: 1.5 }}>Tu amigo consigue 100 pts en su primera cita. Tú también, en cuanto la complete.</p>
+
+              <div style={{ background: G.brand, borderRadius: 18, padding: 16, marginBottom: 14 }}>
+                <p style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 11, fontWeight: 700, color: 'rgba(251,252,248,0.6)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 8px' }}>Tu código</p>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 15, fontWeight: 700, color: '#FBFCF8', letterSpacing: '0.02em' }}>{code}</span>
+                  <button onClick={function(){ if (navigator.clipboard) { navigator.clipboard.writeText(code); toast('Código copiado'); } }}
+                    style={{ background: G.mint, color: '#14140F', border: 'none', borderRadius: 12, padding: '8px 12px', fontFamily: "'Bricolage Grotesque'", fontSize: 11.5, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}>Copiar</button>
+                </div>
+              </div>
+
+              <PrimaryBtn onClick={function(){ shareReferralCode(code); }} style={{ marginBottom: 20 }}>Compartir invitación</PrimaryBtn>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: G.muted, textTransform: 'uppercase', margin: 0 }}>Tus invitados</p>
+                {invitados.length > 0 && <span onClick={function(){ nav('referidosSeguimiento'); }} style={{ fontSize: 12, fontWeight: 700, color: G.brand, cursor: 'pointer' }}>Ver todos</span>}
+              </div>
+
+              {loading && <SkeletonFilas n={2} />}
+
+              {!loading && invitados.length === 0 && (
+                <p style={{ fontSize: 13, color: G.muted, textAlign: 'center', padding: '18px 0' }}>Aún no has invitado a nadie.</p>
+              )}
+
+              {!loading && invitados.slice(0, 2).map(function(inv, i) {
+                var reservo = inv.estado === 'reservado';
+                return (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: G.card, borderRadius: 14, padding: '10px 12px', marginBottom: 8 }}>
+                    <Av txt={(inv.invitado_nombre || '?').slice(0, 2).toUpperCase()} size={30} bg={reservo ? G.mint : G.bdr} color={reservo ? '#14140F' : G.muted} />
+                    <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: G.text }}>{inv.invitado_nombre || 'Invitado'}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: reservo ? G.rose : G.muted }}>{reservo ? '¡Reservó! +100 pts' : 'Pendiente'}</span>
+                  </div>
+                );
+              })}
+
+              {puntosGanados > 0 && (
+                <p style={{ fontSize: 12.5, color: G.muted, margin: '8px 0 0' }}>Has ganado <b style={{ color: G.brand }}>{puntosGanados} pts</b> invitando amigos.</p>
+              )}
+
+              <p onClick={function(){ nav('referidosTerminos'); }} style={{ fontSize: 12, color: G.muted, textDecoration: 'underline', textAlign: 'center', marginTop: 24, cursor: 'pointer' }}>Términos del programa</p>
+            </div>
+          );
+        }
+
+        function ReferidosSeguimientoScreen({ user, nav }) {
+          var { invitados, loading } = useInvitados(user);
+          var reservados = invitados.filter(function(i){ return i.estado === 'reservado'; });
+
+          return (
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 18px', paddingBottom: 80 }}>
+              <Back onBack={function(){ nav('referidos'); }} />
+              <h2 style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 20, fontWeight: 700, color: G.text, margin: '14px 0 16px' }}>Tus invitados</h2>
+
+              <div style={{ background: G.brand, borderRadius: 18, padding: 16, display: 'flex', justifyContent: 'space-between', marginBottom: 18 }}>
+                <div>
+                  <p style={{ fontSize: 11, color: 'rgba(251,252,248,0.6)', margin: '0 0 4px' }}>Invitados</p>
+                  <p style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 20, fontWeight: 700, color: '#FBFCF8', margin: 0 }}>{invitados.length}</p>
+                </div>
+                <div>
+                  <p style={{ fontSize: 11, color: 'rgba(251,252,248,0.6)', margin: '0 0 4px' }}>Pts ganados</p>
+                  <p style={{ fontFamily: "'Bricolage Grotesque'", fontSize: 20, fontWeight: 700, color: G.mint, margin: 0 }}>{reservados.length * 100}</p>
+                </div>
+              </div>
+
+              {loading && <SkeletonFilas n={4} />}
+
+              {!loading && invitados.length === 0 && (
+                <p style={{ fontSize: 13, color: G.muted, textAlign: 'center', padding: '30px 0' }}>Aún no has invitado a nadie. Comparte tu código desde la pantalla anterior.</p>
+              )}
+
+              {!loading && invitados.map(function(inv, i) {
+                var reservo = inv.estado === 'reservado';
+                return (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: G.card, borderRadius: 14, padding: '10px 12px', marginBottom: 8 }}>
+                    <Av txt={(inv.invitado_nombre || '?').slice(0, 2).toUpperCase()} size={30} bg={reservo ? G.mint : G.bdr} color={reservo ? '#14140F' : G.muted} />
+                    <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: G.text }}>{inv.invitado_nombre || 'Invitado'}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: reservo ? G.rose : G.muted }}>{reservo ? '¡Reservó! +100 pts' : 'Pendiente'}</span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        }
+
+        function ReferidosTerminosScreen({ nav }) {
+          return (
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 18px', paddingBottom: 80 }}>
+              <Back onBack={function(){ nav('referidos'); }} />
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: G.text, margin: '14px 0 4px' }}>Términos del programa</h2>
+              <p style={{ fontSize: 12, color: G.muted, margin: '0 0 24px' }}>Condiciones de "Invita y gana"</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <p style={{ fontSize: 13, color: G.text, lineHeight: 1.6, margin: 0 }}>Cada código de invitación es personal y no transferible.</p>
+                <p style={{ fontSize: 13, color: G.text, lineHeight: 1.6, margin: 0 }}>Los puntos se acreditan cuando tu invitado completa su primera cita pagada.</p>
+                <p style={{ fontSize: 13, color: G.text, lineHeight: 1.6, margin: 0 }}>Gonnie puede modificar la recompensa del programa en cualquier momento.</p>
+                <p style={{ fontSize: 13, color: G.text, lineHeight: 1.6, margin: 0 }}>El uso indebido del programa anula los puntos obtenidos.</p>
+              </div>
+            </div>
+          );
+        }
+
         // ─── VISTA 7: FIDELIZACIÓN Y PREMIOS (LOYALTY) ────────────────────────
         function LoyaltyScreen({ puntos }) {
           var premio = estadoPremio(puntos);
@@ -4088,6 +4232,9 @@
                       {view === "privacy" && <PrivacyScreen nav={setView} user={user} />}
                       {view === "terms" && <TermsScreen nav={setView} />}
                       {view === "help" && <HelpScreen nav={setView} />}
+                      {view === "referidos" && <ReferidosScreen nav={setView} user={user} />}
+                      {view === "referidosSeguimiento" && <ReferidosSeguimientoScreen nav={setView} user={user} />}
+                      {view === "referidosTerminos" && <ReferidosTerminosScreen nav={setView} />}
                       {view === "editprofile" && <EditProfileScreen nav={setView} user={user} />}
                       {view === "review" && <ReviewScreen barberia={barberia} nav={setView} user={user} />}
                     </>
@@ -4697,6 +4844,8 @@
           var iniciales = displayName.split(' ').map(function(n){ return n[0]; }).join('').slice(0,2).toUpperCase();
           var opciones = [
             { svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="COL" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>', label: 'Perfil', desc: 'Foto, nombre, teléfono, fecha de nacimiento', action: function(){ nav('editprofile'); } },
+
+            { svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="COL" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5"/><circle cx="17" cy="8" r="2.6"/><path d="M15.5 14.7c2.6.3 4.5 2 4.5 5.3"/></svg>', label: 'Invita y gana', desc: '100 pts por cada amigo que reserve', action: function(){ nav('referidos'); } },
 
             { svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="COL" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>', label: 'Privacidad', desc: 'Gestiona tus datos', action: function(){ nav('privacy'); } },
             { svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="COL" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>', label: 'Términos de uso', desc: 'Condiciones de la app', action: function(){ nav('terms'); } },
